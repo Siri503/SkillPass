@@ -1,0 +1,131 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BatchStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  DISTRICT_REVIEW
+  STATE_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum CandidateStatus {
+  PENDING
+  ELIGIBLE
+  NOT_ELIGIBLE
+}
+enum ApprovalLevel {
+  DISTRICT
+  STATE
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  name        String
+  code        String       @unique
+  description String?
+  rules       CourseRule[]
+  batches     Batch[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model CourseRule {
+  id                  String   @id @default(uuid())
+  courseId            String
+  version             Int
+  minAttendance       Float
+  maxAttendance       Float
+  minTheoryMarks      Float
+  maxTheoryMarks      Float
+  minPracticalMarks   Float
+  maxPracticalMarks   Float
+  course              Course   @relation(fields: [courseId], references: [id])
+  batches             Batch[]
+  createdAt           DateTime @default(now())
+
+  @@unique([courseId, version])
+}
+
+model TrainingCentre {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  district  String
+  batches   Batch[]
+  createdAt DateTime @default(now())
+}
+
+model Batch {
+  id               String        @id @default(uuid())
+  name             String
+  courseId         String
+  centreId         String
+  ruleId           String
+  status           BatchStatus    @default(DRAFT)
+  course           Course         @relation(fields: [courseId], references: [id])
+  centre           TrainingCentre @relation(fields: [centreId], references: [id])
+  rule             CourseRule     @relation(fields: [ruleId], references: [id])
+  candidates       Candidate[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  approvals Approval[]
+}
+
+model Candidate {
+  id              String          @id @default(uuid())
+  batchId         String
+  name            String
+  phone           String
+  attendance      Float
+  theoryMarks     Float
+  practicalMarks  Float
+  status          CandidateStatus @default(PENDING)
+  eligibilityReason String?
+  batch           Batch           @relation(fields: [batchId], references: [id])
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([batchId, phone])
+  certificate Certificate?
+}
+
+
+model Certificate {
+  id                String    @id @default(uuid())
+  certificateNumber String    @unique
+  verificationCode  String    @unique
+  candidateId       String    @unique
+  issuedAt          DateTime  @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+}
+
+model Approval {
+  id        String           @id @default(uuid())
+  batchId   String
+  officerId String
+  level     ApprovalLevel
+  decision  ApprovalDecision
+  remarks   String?
+  createdAt DateTime         @default(now())
+
+  batch Batch @relation(fields: [batchId], references: [id])
+
+  @@unique([batchId, officerId, level])
+  @@index([batchId, level, decision])
+}
